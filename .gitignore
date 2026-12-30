@@ -16,6 +16,7 @@ venv/
 data/raw/
 data/processed/knowledge_rag/*
 !data/processed/knowledge_rag/README.txt
+data/processed/sample_rag/
 *.pt
 *.pth
 *.onnx
