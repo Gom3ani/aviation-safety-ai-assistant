@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  # Manual run only: downloads the real embedding model and builds the demo database.
+  sample-database:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/build_sample_db.py
+      - name: Search the demo database
+        env:
+          CHROMA_PATH: ./data/processed/sample_rag
+          COLLECTION_NAME: aviation_safety_sample
+        run: |
+          python - <<'PY'
+          from src.retriever import AviationRetriever
+          retriever = AviationRetriever()
+          for question, expected in [
+              ("What is the difference between a hazard and a risk?", {"sample-06", "sample-09"}),
+              ("ما هي مكونات نظام إدارة السلامة؟", {"sample-01", "sample-08"}),
+          ]:
+              found = [hit["source_id"] for hit in retriever.search(question, top_k=3)]
+              print(question, found)
+              assert expected & set(found), f"Expected one of {expected}"
+          PY
